@@ -477,6 +477,7 @@ window.agtv=async function(silent){
   const st=x=>{
     if(!x.enabled)return{k:'paused',t:'موقوف',c:'#7a8fa6'};
     if(x.last_status!=='unmanaged'&&runningNow(x))return{k:'run',t:'يعمل الآن',c:'#58c4d6'};
+    if(x.run_requested_at&&(!x.last_run||new Date(x.run_requested_at)>new Date(x.last_run)))return{k:'wait',t:'في الانتظار',c:'#e3b341'};
     if(x.last_status==='unmanaged')return{k:'unm',t:'غير مربوط بالسجل',c:'#7a8fa6'};
     if(x.last_status==='never')return{k:'never',t:'لم يعمل بعد',c:'#7a8fa6'};
     if(x.last_status==='error')return{k:'err',t:'خطأ في آخر تشغيل',c:'#e5534b'};
@@ -486,7 +487,7 @@ window.agtv=async function(silent){
     if(warnOf(lastRun(x)))return{k:'ok',w:1,t:'انتهى بملاحظات',c:'#e5534b',d:now-new Date(x.last_run).getTime()<15*60000?1:0};
     if(now-new Date(x.last_run).getTime()<15*60000)return{k:'ok',t:'انتهى بنجاح',c:'#4cc38a',d:1};
     return{k:'ok',t:'سليم',c:'#4cc38a'}};
-  const IC={run:'<i class="ag-sp"></i>',ok:'✓',w:'!',late:'⏱',err:'✕',paused:'⏸',unm:'○',never:'○'};
+  const IC={wait:'⌛',run:'<i class="ag-sp"></i>',ok:'✓',w:'!',late:'⏱',err:'✕',paused:'⏸',unm:'○',never:'○'};
   const cnt={ok:0,late:0,err:0,paused:0,other:0,run:0};A.forEach(x=>{const k=st(x).k;if(k==='run')cnt.run++;if(k==='ok'||k==='run')cnt.ok++;else if(k==='late')cnt.late++;else if(k==='err')cnt.err++;else if(k==='paused')cnt.paused++;else cnt.other++});
   const nextTick=x=>{const m=(x.schedule.match(/الدقيقة (\d+)/)||[])[1];if(m==null)return null;const d=new Date();d.setSeconds(0,0);d.setMinutes(+m);if(d.getTime()<=now)d.setHours(d.getHours()+1);return d};
   const day=now-86400000;const flt=window.__agf||'all';
@@ -512,7 +513,7 @@ window.agtv=async function(silent){
    +'<div class="usr-box" id="ag-root"><b>المساعدون</b><p class="mu">مساعدون آليون يعملون كل ساعة في الخلفية. «شغّل الآن» يبدأ عند دورته القادمة، «أوقف عمله» يمنعه حتى تعيده، و«مستوى العمل والدقة» يغيّر عمقه وتكراره من الدورة القادمة (منخفض يوفّر الرصيد، مرتفع يفحص أعمق).</p>'
    +'<div class="ag-t"><div style="border-inline-start:4px solid #58c4d6"><b>'+cnt.run+'</b>يعمل الآن</div><div style="border-inline-start:4px solid #4cc38a"><b>'+cnt.ok+'</b>سليم</div><div style="border-inline-start:4px solid #e3b341"><b>'+cnt.late+'</b>متأخر</div><div style="border-inline-start:4px solid #e5534b"><b>'+cnt.err+'</b>خطأ</div><div style="border-inline-start:4px solid #7a8fa6"><b>'+(cnt.paused+cnt.other)+'</b>موقوف أو غير مربوط</div></div><div id="cs_m" class="mu"></div>'
    +'<div class="ag-live mu">تحديث تلقائي كل 20 ثانية · آخر تحديث '+new Date().toLocaleTimeString('en-GB')+'</div>'
-   +'<div class="ag-fl">'+[['all','الكل'],['run','يعمل الآن'],['ok','سليم/منتهٍ'],['late','متأخر'],['err','خطأ'],['off','موقوف']].map(f=>'<button class="cs-b'+(flt===f[0]?' on':'')+'" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div>'
+   +'<div class="ag-fl">'+[['all','الكل'],['run','يعمل الآن'],['wait','في الانتظار'],['ok','سليم/منتهٍ'],['late','متأخر'],['err','خطأ'],['off','موقوف']].map(f=>'<button class="cs-b'+(flt===f[0]?' on':'')+'" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div>'
    +'<div class="ag-l">'+(A.filter(x=>{const k=st(x).k;return flt==='all'||(flt==='off'?['paused','unm','never'].includes(k):k===flt)}).map(card).join('')||'<p class="mu">لا مساعد بهذه الحالة الآن.</p>')+'</div></div>'
    +'<details class="usr-box ag-dt ag-log" id="dt-log"><summary><b>سجل التشغيل الأخير</b> <span class="mu">('+R.length+' تشغيل · اضغط للعرض)</span></summary>'+(rows?'<div class="ag-rl2">'+rows+'</div>':'<p class="mu">لا توجد تشغيلات مسجّلة بعد. تظهر هنا بعد أول دورة لكل مساعد.</p>')+'</details>';
   openIds.forEach(i=>{const d=document.getElementById(i);if(d)d.open=true});window.scrollTo(0,sy);
@@ -576,10 +577,11 @@ window.netv=async function(){
   /* ---- حالة المساعدين ---- */
   const stOf=(x,now)=>{if(!x)return{k:'none',c:'#7a8fa6',t:'غير مسجّل'};
     if(!x.enabled)return{k:'paused',c:'#7a8fa6',t:'موقوف'};
+    if(x.last_status!=='unmanaged'&&(R.some(q=>q.agent_id===x.id&&q.status==='running'&&now-new Date(q.started_at).getTime()<40*60000)||(x.last_status==='running'&&now-new Date(x.updated_at).getTime()<30*60000)))return{k:'run',c:'#58c4d6',t:'يعمل الآن'};
+    if(x.run_requested_at&&(!x.last_run||new Date(x.run_requested_at)>new Date(x.last_run)))return{k:'wait',c:'#e3b341',t:'في الانتظار: طُلب تشغيله ولم يبدأ'};
     if(x.last_status==='unmanaged')return{k:'unm',c:'#7a8fa6',t:'غير مربوط بالسجل'};
     if(x.last_status==='never')return{k:'never',c:'#7a8fa6',t:'لم يعمل بعد'};
     if(x.last_status==='error')return{k:'err',c:'#e5534b',t:'خطأ في آخر تشغيل'};
-    if(x.last_status==='running'&&now-new Date(x.updated_at).getTime()<30*60000)return{k:'run',c:'#58c4d6',t:'يعمل الآن'};
     const lim=(x.id==='daily-analysis'?26:x.level==='low'?4.5:x.id==='mail-sync'?2:3)*3600000;
     if(!x.last_run||now-new Date(x.last_run).getTime()>lim)return{k:'late',c:'#e3b341',t:'متأخر عن موعده'};
     return{k:'ok',c:'#4cc38a',t:'سليم'}};
@@ -687,7 +689,7 @@ window.netv=async function(){
     c2.restore()};
   /* ---- لوحة التفاصيل ---- */
   const nd=document.getElementById('nnd');
-  const kpis=()=>{const now=Date.now(),day=now-864e5,ag=A.filter(x=>x.last_status!=='unmanaged'),ok=ag.filter(x=>['ok','run'].includes(stOf(x,now).k)).length,r24=R.filter(x=>new Date(x.started_at).getTime()>day),er=r24.filter(x=>x.status==='error').length;
+  const kpis=()=>{const now=Date.now(),day=now-864e5,ag=A.filter(x=>x.last_status!=='unmanaged'),ok=ag.filter(x=>['ok','run','wait'].includes(stOf(x,now).k)).length,r24=R.filter(x=>new Date(x.started_at).getTime()>day),er=r24.filter(x=>x.status==='error').length;
     document.getElementById('nnk').innerHTML=[['خلايا نشطة',ok+' / '+ag.length],['تشغيلات 24 ساعة',r24.length],['أخطاء 24 ساعة',er],['كولات',counts.calls??'—'],['رسائل مسجّلة',counts.mail_ledger??'—'],['آخر نبض',ago((R[0]||{}).started_at,now)]].map(x=>'<div><span class="mu">'+x[0]+'</span><b>'+E(x[1])+'</b></div>').join('')};
   const hours=id=>{const now=Date.now(),b=Array.from({length:24},()=>({o:0,e:0}));R.filter(q=>q.agent_id===id).forEach(q=>{const h=Math.floor((now-new Date(q.started_at).getTime())/36e5);if(h>=0&&h<24){q.status==='error'?b[23-h].e++:b[23-h].o++}});const mx=Math.max(1,...b.map(x=>x.o+x.e));return '<div class="nn-h">'+b.map(x=>'<i style="height:'+Math.max(3,(x.o+x.e)/mx*46)+'px;background:'+(x.e?'#f87171':x.o?'#34d399':'rgba(128,128,128,.25)')+'"></i>').join('')+'</div><div style="display:flex;justify-content:space-between" class="mu"><small>قبل 24 ساعة</small><small>الآن</small></div>'};
   const info=n=>{if(!n){nd.innerHTML='<h3>اختر خلية</h3><p class="mu">اضغط على أي خلية لترى دورها وحالتها وما تقرؤه وما تكتبه وآخر تشغيلاتها.</p><div class="nn-r">'+A.map(x=>{const s=stOf(x,Date.now());return '<div><span>'+E(x.name)+'</span><span style="color:'+s.c+'">'+s.t+'</span></div>'}).join('')+'</div>';return}
