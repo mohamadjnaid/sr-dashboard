@@ -3028,4 +3028,19 @@ html .btn.pri,html .sb-primary{clip-path:var(--hexb);border-radius:0 !important}
  setTimeout(mk,0);
 })();
 </script>
+<style>.dbtn{min-height:34px;padding-block:6px}@media(pointer:coarse){button,.btn,.sfc,.dbtn,summary{min-height:40px}}.pgm{margin:10px 0;text-align:center}.pgm button{padding:8px 18px;border:1px solid rgba(128,128,128,.45);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.pgm button:hover{background:rgba(128,128,128,.14)}</style>
+<script>
+(()=>{
+ const LAB={'select[data-u]':'صلاحية المستخدم','#sf2':'ملف النسخة الاحتياطية','#af_u':'تصفية حسب المستخدم','#af_t':'تصفية حسب القسم','#af_o':'تصفية حسب العملية'};
+ const PG=60;
+ const fix=()=>{const A=document.getElementById('app');if(!A)return;
+  for(const k in LAB)A.querySelectorAll(k).forEach(e=>{if(!e.getAttribute('aria-label'))e.setAttribute('aria-label',LAB[k])});
+  let v='';try{v=eval('view')}catch(e){}
+  if(v==='aud'){const L=[...A.querySelectorAll('.box')].filter(b=>b.querySelector(':scope>div>b[dir="ltr"]'));if(L.length>PG&&!L[0].dataset.pg){L[0].dataset.pg='1';let shown=PG;L.slice(PG).forEach(r=>r.hidden=true);const d=document.createElement('div');d.className='pgm';const b=document.createElement('button');b.type='button';const up=()=>{b.textContent='عرض المزيد ('+(L.length-shown)+' متبقٍّ من '+L.length+')';d.hidden=shown>=L.length};up();b.onclick=()=>{L.slice(shown,shown+PG).forEach(r=>r.hidden=false);shown+=PG;up()};d.appendChild(b);L[L.length-1].after(d)}}
+  if(v==='ctr')A.querySelectorAll('table').forEach(t=>{if(t.dataset.pg)return;const rows=[...t.querySelectorAll('tbody tr')];if(rows.length<=PG)return;t.dataset.pg='1';let shown=PG;rows.slice(PG).forEach(r=>r.hidden=true);
+   const d=document.createElement('div');d.className='pgm';const b=document.createElement('button');b.type='button';const up=()=>{b.textContent='عرض المزيد ('+(rows.length-shown)+' متبقٍّ من '+rows.length+')';d.hidden=shown>=rows.length};up();
+   b.onclick=()=>{rows.slice(shown,shown+PG).forEach(r=>r.hidden=false);shown+=PG;up()};d.appendChild(b);(t.closest('.tbw,.txw')||t).after(d)})};
+ let tm=0;new MutationObserver(()=>{if(tm)return;tm=setTimeout(()=>{tm=0;fix()},60)}).observe(document.body,{childList:true,subtree:true});setTimeout(fix,300);
+})();
+</script>
 </body></html>
