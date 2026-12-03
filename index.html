@@ -2987,4 +2987,33 @@ html:root[data-theme="dark"]{--mu:#aebdce;--ln2:rgba(148,163,184,.38)}
 html .kb-col .row{padding:10px 12px !important}
 html .btn.pri,html .sb-primary{clip-path:var(--hexb);border-radius:0 !important}
 </style>
+<style>#bkb{display:none;align-items:center;gap:6px;border:1px solid var(--bd,rgba(128,128,128,.35));background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;margin-inline-end:8px;white-space:nowrap}#bkb.on{display:inline-flex}#bkb:hover{background:rgba(128,128,128,.14)}#bkb svg{width:16px;height:16px}@media(max-width:600px){#bkb span{display:none}#bkb{padding:6px 9px}}</style>
+<script>
+(()=>{
+ const stack=[];let cur=null,restoring=false,ign=0;
+ const g=n=>{try{return eval(n)}catch(e){return undefined}};
+ const snap=()=>({view:g('view'),editId:g('editId'),sf:g('sf'),kf:g('kf'),hf:g('hf'),hfn:g('hfn'),q:g('q'),y:window.scrollY});
+ const key=()=>g('view')+'|'+g('editId')+'|'+g('hf');
+ const set=(n,v)=>{if(v===undefined)return;try{eval(n+'=v')}catch(e){}};
+ const lbl=s=>{const b=document.querySelector('#nav [data-v="'+s.view+'"]');return s.view==='form'?(s.editId?'تعديل كول':'كول جديد'):b?b.textContent.trim().replace(/\d+$/,'').trim():'السابقة'};
+ const btn=()=>document.getElementById('bkb');
+ const ui=()=>{const b=btn();if(!b)return;const p=[...stack].reverse().find(s=>!s.ov);b.classList.toggle('on',!!p);if(p){const t=lbl(p);b.title='رجوع إلى: '+t;b.setAttribute('aria-label','رجوع إلى '+t);b.querySelector('span').textContent='رجوع إلى '+t}};
+ const mk=()=>{if(btn())return;const pt=document.getElementById('pt');if(!pt)return;const b=document.createElement('button');b.type='button';b.id='bkb';b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>رجوع</span>';b.onclick=()=>{if(stack.length)history.back()};pt.parentNode.insertBefore(b,pt);ui()};
+ const R0=window.render;
+ window.render=function(){
+  mk();const k=key();
+  if(!restoring&&cur&&k!==cur.k){stack.push(cur.s);history.pushState({d:stack.length},'')}
+  const r=R0.apply(this,arguments);cur={k:key(),s:snap()};ui();return r};
+ const restore=s=>{restoring=true;try{try{drawer(false)}catch(e){}["view","editId","sf","kf","hf","hfn","q"].forEach(n=>set(n,s[n]));window.render();cur={k:key(),s:snap()};requestAnimationFrame(()=>window.scrollTo(0,s.y||0))}finally{restoring=false}ui()};
+ window.addEventListener('popstate',e=>{if(ign>0){ign--;return}const d=(e.state&&e.state.d)||0;if(d>stack.length)return;let last=null;while(stack.length>d){const s=stack.pop();if(s.ov){try{tclose()}catch(x){}continue}last=s}if(last)restore(last);else ui()});
+ document.addEventListener('click',()=>{if(cur&&!restoring)cur.s=snap()},true);
+ let st=0;window.addEventListener('scroll',()=>{if(cur&&!restoring&&!st){st=setTimeout(()=>{st=0;if(cur)cur.s.y=window.scrollY},150)}},{passive:true});
+ /* drawer تفاصيل الكول يدخل التاريخ: زر رجوع الهاتف يغلقه */
+ const td=()=>document.getElementById('txd');let wasOpen=false;
+ new MutationObserver(()=>{const d=td();const open=!!(d&&d.innerHTML.trim());if(open&&!wasOpen){stack.push({ov:1});history.pushState({d:stack.length},'')}
+  else if(!open&&wasOpen){const t=stack[stack.length-1];if(t&&t.ov){stack.pop();ign++;history.back()}}wasOpen=open}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+ document.addEventListener('keydown',e=>{if(e.altKey&&e.key==='ArrowRight'&&stack.length){history.back()}});
+ setTimeout(mk,0);
+})();
+</script>
 </body></html>
