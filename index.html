@@ -459,6 +459,15 @@ window.casev=async function(kind){
 window.visv=()=>window.casev('vis');window.confv=()=>window.casev('conf');window.rvwv=()=>window.casev('rev');window.missv=()=>window.casev('miss');
 
 /* ---------- المساعدون: مراقبة، معلومات، تشغيل وإيقاف ---------- */
+window.__runNow=async id=>{
+  try{const r=await sb.functions.invoke('run-agent',{body:{id}});
+   if(r.error){let m=r.error.message||'';try{const j=await r.error.context.json();m=j.message||j.error||m}catch(e){}
+     if(/function|fetch|404|Failed/i.test(m)&&!/forbidden|permission/i.test(m)){const q=await sb.rpc('agent_control',{p_id:id,p_action:'run'});return q.error?{err:q.error.message}:{msg:'سُجّل الطلب وسيبدأ عند دورته القادمة.'}}
+     return{err:m}}
+   const d=r.data||{};
+   if(d.fired)return{msg:'بدأ التشغيل الآن. ستظهر حالة «يعمل الآن» خلال لحظات.',fired:1};
+   const why={no_token:'سُجّل الطلب وسيبدأ عند دورته القادمة (التشغيل الفوري غير مفعّل لهذا المساعد بعد).',already_running:'المساعد يعمل بالفعل.',paused:'المساعد موقوف؛ أعد تشغيله أولاً.',fire_failed:'تعذّر البدء الفوري، سُجّل الطلب وسيبدأ عند دورته.'}[d.reason]||'سُجّل الطلب.';
+   return{msg:why}}catch(e){return{err:String(e.message||e)}}};
 window.agtv=async function(silent){
   const a=document.getElementById('app');
   if(!ctx){a.innerHTML='<div class="msg">سجّل الدخول أولاً.</div>';return}
@@ -521,6 +530,7 @@ window.agtv=async function(silent){
   if(silent)A.forEach(x=>{if(prev[x.id]&&prev[x.id]!==cur[x.id]&&(cur[x.id]==='run'||prev[x.id]==='run'||cur[x.id]==='err')){const t=document.createElement('div');t.className='ag-toast';t.textContent=x.name+': '+st(x).t;document.body.appendChild(t);setTimeout(()=>t.remove(),5000)}});
   clearInterval(window.__agT);window.__agT=setInterval(()=>{if(document.getElementById('ag-root'))window.agtv(true);else clearInterval(window.__agT)},20000);
   a.onclick=async e=>{const fb=e.target.closest('button[data-f]');if(fb){window.__agf=fb.dataset.f;window.agtv(true);return}const b=e.target.closest('button.cs-b');if(!b||!b.dataset.id)return;b.disabled=true;
+    if(b.dataset.a==='run'){const m=document.getElementById('cs_m'),rr=await window.__runNow(b.dataset.id);if(m)m.textContent=rr.err?'تعذّر: '+rr.err:rr.msg;if(rr.err){b.disabled=false;return}setTimeout(()=>window.agtv(true),rr.fired?4000:200);return}
     const res=b.dataset.lv?await sb.rpc('agent_set_level',{p_id:b.dataset.id,p_level:b.dataset.lv}):await sb.rpc('agent_control',{p_id:b.dataset.id,p_action:b.dataset.a});
     if(res.error){const m=document.getElementById('cs_m');if(m)m.textContent='تعذّر: '+res.error.message;b.disabled=false;return}
     window.agtv()}
@@ -706,7 +716,7 @@ window.netv=async function(){
     }else{h+='<p>'+E(n.d||'')+'</p>';if(n.k==='tbl'){const cn=counts[n.id.slice(2)];h+='<div class="nn-g"><div><span class="mu">عدد الصفوف</span><br>'+(cn??'—')+'</div><div><span class="mu">النوع</span><br>جدول Supabase</div></div>'}}
     h+='<b>يستقبل من</b><div class="nn-r">'+(ins.map(e=>'<div><span>'+nm(e.f)+'</span><span class="mu">'+E(e.lb||'')+'</span></div>').join('')||'<div class="mu">—</div>')+'</div><b>يرسل إلى</b><div class="nn-r">'+(outs.map(e=>'<div><span>'+nm(e.t)+'</span><span class="mu">'+E(e.lb||'')+'</span></div>').join('')||'<div class="mu">—</div>')+'</div>';
     nd.innerHTML=h};
-  nd.onclick=async e=>{const b=e.target.closest('button.cs-b');if(!b||!b.dataset.id)return;b.disabled=true;const res=await sb.rpc('agent_control',{p_id:b.dataset.id,p_action:b.dataset.a});const m=document.getElementById('nnm');if(res.error){if(m)m.textContent='تعذّر: '+res.error.message;b.disabled=false;return}const d=await load();A=d.A;R=d.R;kpis();info(sel)};
+  nd.onclick=async e=>{const b=e.target.closest('button.cs-b');if(!b||!b.dataset.id)return;b.disabled=true;const m=document.getElementById('nnm');if(b.dataset.a==='run'){const rr=await window.__runNow(b.dataset.id);if(m)m.textContent=rr.err?'تعذّر: '+rr.err:rr.msg;const d=await load();A=d.A;R=d.R;kpis();info(sel);const m2=document.getElementById('nnm');if(m2)m2.textContent=rr.err?'تعذّر: '+rr.err:rr.msg;return}const res=await sb.rpc('agent_control',{p_id:b.dataset.id,p_action:b.dataset.a});if(res.error){if(m)m.textContent='تعذّر: '+res.error.message;b.disabled=false;return}const d=await load();A=d.A;R=d.R;kpis();info(sel)};
   /* ---- تفاعل ---- */
   const pos=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
   const home=()=>{cam.tx=.5;cam.ty=.5;cam.tk=1};
